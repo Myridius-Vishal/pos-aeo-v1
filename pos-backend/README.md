@@ -2,7 +2,7 @@
 
 ## Overview
 
-`pos-backend` is the FastAPI service for the Basic POS Application (stationery shop). It owns the Item master-data catalogue, the in-memory Cart, and Bill/BillItem persistence in MongoDB. This service is built incrementally across the project's tech plan; this README reflects the state after **T-03: Catalogue endpoint and read-only enforcement**, which adds the public `GET /catalogue` endpoint on top of T-01's FastAPI entrypoint/MongoDB connectivity and T-02's idempotent master-data seeding.
+`pos-backend` is the FastAPI service for the Basic POS Application (stationery shop). It owns the Item master-data catalogue, the in-memory Cart, and Bill/BillItem persistence in MongoDB. This service is built incrementally across the project's tech plan; this README reflects the state after **T-04: Cart domain model**, which adds the in-process `Cart`/`CartLineItem` domain logic (not yet wired to any HTTP route — see T-05) on top of T-01's FastAPI entrypoint/MongoDB connectivity, T-02's idempotent master-data seeding, and T-03's `GET /catalogue` endpoint.
 
 ## Prerequisites
 
@@ -18,8 +18,11 @@ pos-backend/
 │   ├── main.py              # FastAPI app entrypoint, lifespan (seeds on startup), router registration
 │   ├── config.py            # Pydantic Settings (env-driven configuration)
 │   ├── db.py                 # Motor client wrapper and get_database dependency
+│   ├── domain/
+│   │   └── cart.py            # Pure in-memory Cart/CartLineItem domain model (no I/O)
 │   ├── schemas/
-│   │   └── item.py           # ItemResponse Pydantic model (public catalogue shape)
+│   │   ├── item.py           # ItemResponse Pydantic model (public catalogue shape)
+│   │   └── cart.py            # Cart request/response Pydantic models (for the REST layer in T-05)
 │   ├── routers/
 │   │   └── catalogue.py       # GET /catalogue (read-only; no write routes registered)
 │   └── seed/
@@ -28,7 +31,8 @@ pos-backend/
 ├── tests/
 │   ├── test_health.py        # Tests for the /health endpoint
 │   ├── test_seeding.py       # Tests for idempotent master-data seeding
-│   └── test_catalogue_api.py # Tests for GET /catalogue and 405 on write verbs
+│   ├── test_catalogue_api.py # Tests for GET /catalogue and 405 on write verbs
+│   └── test_cart_domain.py   # Unit tests for the Cart domain model
 ├── requirements.txt
 ├── pytest.ini
 ├── Dockerfile
@@ -108,4 +112,4 @@ Returns the full 20-item stationery catalogue. Read-only: no corresponding POST/
 {"error_code": "INTERNAL_ERROR", "message": "An unexpected error occurred. Please try again."}
 ```
 
-Further endpoints (`/cart/*`, `/payment`) are added in subsequent tasks per the project's tech plan and will be documented here as they land.
+Cart REST endpoints (`POST /cart/items`, `PATCH /cart/items/{item_id}`, `DELETE /cart/items/{item_id}`, `GET /cart`) and `POST /payment` are added in subsequent tasks per the project's tech plan and will be documented here as they land.
