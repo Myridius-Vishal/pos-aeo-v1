@@ -2,12 +2,12 @@
 
 ## Overview
 
-`pos-backend` is the FastAPI service for the Basic POS Application (stationery shop). It owns the Item master-data catalogue, the in-memory Cart, and Bill/BillItem persistence in MongoDB. This README reflects the state after **T-07: Payment endpoint with empty-cart guard**, which completes the backend's full REST surface: catalogue browsing, cart management, and cash payment/bill generation.
+`pos-backend` is the FastAPI service for the Basic POS Application (stationery shop). It owns the Item master-data catalogue, the in-memory Cart, and Bill/BillItem persistence in MongoDB. This README reflects the state after **T-12: Integration tests for seeding, read-only, and duplicate-payment guards**, which adds a dedicated integration test suite running the real FastAPI app lifespan against an isolated MongoDB database per test, verifying the highest-risk behaviors end to end.
 
 ## Prerequisites
 
 - Python 3.13
-- A running MongoDB instance (local or remote) reachable at the URI configured below
+- A running MongoDB instance (local or remote) reachable at the URI configured below — required for both normal operation and the integration test suite
 - `pip` and (recommended) a virtual environment tool such as `venv`
 
 ## Project Structure
@@ -34,12 +34,18 @@ pos-backend/
 │       └── seeder.py          # Idempotent seed_items_if_empty() routine
 ├── tests/
 │   ├── test_health.py        # Tests for the /health endpoint
-│   ├── test_seeding.py       # Tests for idempotent master-data seeding
-│   ├── test_catalogue_api.py # Tests for GET /catalogue and 405 on write verbs
+│   ├── test_seeding.py       # Unit tests for idempotent master-data seeding (fake DB)
+│   ├── test_catalogue_api.py # Tests for GET /catalogue and 405 on write verbs (fake DB)
 │   ├── test_cart_domain.py   # Unit tests for the Cart domain model
-│   ├── test_cart_api.py      # Tests for the Cart REST endpoints
-│   ├── test_billing_domain.py # Unit tests for Bill Number sequencing and Bill snapshotting
-│   └── test_payment_api.py   # Tests for POST /payment (empty-cart guard, success, duplicate-pay guard)
+│   ├── test_cart_api.py      # Tests for the Cart REST endpoints (fake DB)
+│   ├── test_billing_domain.py # Unit tests for Bill Number sequencing and Bill snapshotting (fake DB)
+│   ├── test_payment_api.py   # Tests for POST /payment (fake DB)
+│   └── integration/
+│       ├── conftest.py                    # Boots the real app lifespan against an isolated per-test MongoDB database
+│       ├── test_seeding_idempotency.py    # Real-DB: seeding across two repeated startups stays at 20 Items
+│       ├── test_master_data_readonly.py   # Real-DB: GET /catalogue 200, all 4 write verbs return 405
+│       ├── test_payment_duplicate_guard.py # Real-DB: 2nd consecutive Pay returns 400, only 1 Bill persisted
+│       └── test_bill_db_assertions.py     # Real-DB: DB-direct Bill verification; no retrieval endpoint exists
 ├── requirements.txt
 ├── pytest.ini
 ├── Dockerfile
@@ -86,6 +92,8 @@ cd pos-backend
 source .venv/bin/activate
 pytest
 ```
+
+This runs both the fake-DB unit/functional tests and the `tests/integration/` suite. The integration suite requires a reachable MongoDB instance at `POS_MONGO_URI`; each integration test runs against its own isolated, auto-dropped database (named `pos_integration_test_<random>`) so tests never interfere with each other or with `POS_MONGO_DB_NAME`'s regular data.
 
 ## API Reference
 
@@ -190,4 +198,4 @@ Pays the active cart in cash, converting it into a persisted, immutable Bill. Re
 {"error_code": "BILL_NUMBER_CONFLICT", "message": "A unique bill number could not be assigned due to a concurrent write conflict."}
 ```
 
-This completes the backend's full API surface per the project's tech plan. Remaining tasks build the `pos-frontend` React application and add cross-cutting integration tests.
+This completes the backend's full API surface and its integration test coverage per the project's tech plan. Remaining tasks build the `pos-frontend` React application's styling and screens.
