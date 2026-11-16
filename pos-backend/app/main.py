@@ -2,6 +2,7 @@ from contextlib import asynccontextmanager
 from typing import AsyncIterator
 
 from fastapi import FastAPI, HTTPException, status
+from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
 from app.db import DatabaseDep, close_client, get_client, ping_database
@@ -26,6 +27,16 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 settings = get_settings()
 app = FastAPI(title=settings.app_name, version=settings.app_version, lifespan=lifespan)
+# pos-frontend and pos-backend are deployed as separate services (ADR-001 in
+# system_architecture), so browser requests from pos-frontend's origin are
+# cross-origin; there is no authentication in this release, so allowing any
+# origin is acceptable here.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 app.include_router(catalogue_router)
 app.include_router(cart_router)
 app.include_router(payment_router)
