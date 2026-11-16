@@ -2,7 +2,7 @@
 
 ## Overview
 
-`pos-backend` is the FastAPI service for the Basic POS Application (stationery shop). It owns the Item master-data catalogue, the in-memory Cart, and Bill/BillItem persistence in MongoDB. This service is built incrementally across the project's tech plan; this README reflects the state after **T-05: Cart REST endpoints**, which wires the T-04 Cart domain model to a REST surface (`POST /cart/items`, `PATCH /cart/items/{item_id}`, `DELETE /cart/items/{item_id}`, `GET /cart`) on top of T-01's FastAPI entrypoint/MongoDB connectivity, T-02's idempotent master-data seeding, and T-03's `GET /catalogue` endpoint.
+`pos-backend` is the FastAPI service for the Basic POS Application (stationery shop). It owns the Item master-data catalogue, the in-memory Cart, and Bill/BillItem persistence in MongoDB. This service is built incrementally across the project's tech plan; this README reflects the state after **T-06: Bill counter and billing domain service**, which adds the atomic sequential Bill Number counter and the billing domain service that snapshots a Cart into a persisted Bill (not yet wired to an HTTP route — see T-07) on top of T-01–T-05's FastAPI entrypoint, MongoDB connectivity, master-data seeding/catalogue, and Cart domain/REST layer.
 
 ## Prerequisites
 
@@ -19,10 +19,12 @@ pos-backend/
 │   ├── config.py            # Pydantic Settings (env-driven configuration)
 │   ├── db.py                 # Motor client wrapper and get_database dependency
 │   ├── domain/
-│   │   └── cart.py            # Pure in-memory Cart/CartLineItem domain model (no I/O)
+│   │   ├── cart.py            # Pure in-memory Cart/CartLineItem domain model (no I/O)
+│   │   └── billing.py         # Atomic Bill Number counter + Bill/BillItem persistence service
 │   ├── schemas/
 │   │   ├── item.py           # ItemResponse Pydantic model (public catalogue shape)
-│   │   └── cart.py            # Cart request/response Pydantic models
+│   │   ├── cart.py            # Cart request/response Pydantic models
+│   │   └── bill.py             # Bill/BillItem response Pydantic models
 │   ├── routers/
 │   │   ├── catalogue.py       # GET /catalogue (read-only; no write routes registered)
 │   │   └── cart.py             # POST/PATCH/DELETE /cart/items, GET /cart (process-wide Cart singleton)
@@ -34,7 +36,8 @@ pos-backend/
 │   ├── test_seeding.py       # Tests for idempotent master-data seeding
 │   ├── test_catalogue_api.py # Tests for GET /catalogue and 405 on write verbs
 │   ├── test_cart_domain.py   # Unit tests for the Cart domain model
-│   └── test_cart_api.py      # Tests for the Cart REST endpoints
+│   ├── test_cart_api.py      # Tests for the Cart REST endpoints
+│   └── test_billing_domain.py # Unit tests for Bill Number sequencing and Bill snapshotting
 ├── requirements.txt
 ├── pytest.ini
 ├── Dockerfile
@@ -164,4 +167,4 @@ Removes a line item from the cart entirely.
 
 Returns the current cart contents and running grand total. An empty cart returns `{"line_items": [], "grand_total": 0.0}` — this is the normal empty state, not an error.
 
-`POST /payment` is added in a subsequent task per the project's tech plan and will be documented here once it lands.
+`POST /payment` (wiring the billing domain service from this task to an HTTP route, with the empty-cart guard) is added in a subsequent task per the project's tech plan and will be documented here once it lands.
