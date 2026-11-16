@@ -1,0 +1,11 @@
+/* Minimal baseline reset; the full design-token system is established in a later task (T-09). */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
