@@ -4,12 +4,17 @@ from typing import AsyncIterator
 from fastapi import FastAPI, HTTPException, status
 
 from app.config import get_settings
-from app.db import DatabaseDep, close_client, ping_database
+from app.db import DatabaseDep, close_client, get_client, ping_database
+from app.seed.seeder import seed_items_if_empty
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """Application lifespan: nothing to warm up yet beyond lazy Motor init."""
+    """Application lifespan: seed master data on startup, close Motor on shutdown."""
+    settings = get_settings()
+    client = get_client()
+    db = client[settings.mongo_db_name]
+    await seed_items_if_empty(db)
     yield
     await close_client()
 

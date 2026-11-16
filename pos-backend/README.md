@@ -2,7 +2,7 @@
 
 ## Overview
 
-`pos-backend` is the FastAPI service for the Basic POS Application (stationery shop). It owns the Item master-data catalogue, the in-memory Cart, and Bill/BillItem persistence in MongoDB. This service is built incrementally across the project's tech plan; this README reflects the state after **T-01: Backend scaffold and MongoDB connectivity**, which provides the FastAPI entrypoint, configuration, async MongoDB (Motor) client wrapper, and a `/health` endpoint.
+`pos-backend` is the FastAPI service for the Basic POS Application (stationery shop). It owns the Item master-data catalogue, the in-memory Cart, and Bill/BillItem persistence in MongoDB. This service is built incrementally across the project's tech plan; this README reflects the state after **T-02: Idempotent master-data seeding**, which adds the 20-item stationery seed fixture and the startup seeding routine on top of T-01's FastAPI entrypoint, configuration, Motor client wrapper, and `/health` endpoint.
 
 ## Prerequisites
 
@@ -15,11 +15,15 @@
 ```
 pos-backend/
 ├── app/
-│   ├── main.py       # FastAPI app entrypoint, lifespan, /health route
-│   ├── config.py      # Pydantic Settings (env-driven configuration)
-│   └── db.py          # Motor client wrapper and get_database dependency
+│   ├── main.py             # FastAPI app entrypoint, lifespan (seeds on startup), /health route
+│   ├── config.py           # Pydantic Settings (env-driven configuration)
+│   ├── db.py                # Motor client wrapper and get_database dependency
+│   └── seed/
+│       ├── items_seed_data.py # Static 20-item stationery catalogue fixture
+│       └── seeder.py          # Idempotent seed_items_if_empty() routine
 ├── tests/
-│   └── test_health.py # Tests for the /health endpoint
+│   ├── test_health.py      # Tests for the /health endpoint
+│   └── test_seeding.py      # Tests for idempotent master-data seeding
 ├── requirements.txt
 ├── pytest.ini
 ├── Dockerfile
@@ -46,6 +50,8 @@ source .venv/bin/activate
 pip install -r requirements.txt
 uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
+
+On startup, the app checks the `items` collection in MongoDB: if empty, it inserts the fixed 20-item stationery catalogue (seed data in `app/seed/items_seed_data.py`); if items already exist, seeding is skipped so restarts never duplicate the catalogue.
 
 The API will be available at `http://localhost:8000`, with interactive docs at `http://localhost:8000/docs`.
 
