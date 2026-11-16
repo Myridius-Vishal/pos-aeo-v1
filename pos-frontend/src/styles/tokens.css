@@ -1,0 +1,55 @@
+/* Design tokens for the Stationery POS UI.
+   Grounded in the shop's subject matter: an ink-navy/paper palette rather than
+   a generic SaaS look, Fraunces for a print-like display face on headings,
+   Inter for legible body text, IBM Plex Mono for the ledger-like bill number. */
+:root {
+  /* Color */
+  --color-primary: #1F3A5F;
+  --color-success: #2E7D5B;
+  --color-warning: #B8860B;
+  --color-error: #B23A3A;
+  --color-neutral: #5B5F66;
+  --color-background: #F7F5F1;
+  --color-surface: #FFFFFF;
+  --color-text: #1A1D21;
+  --color-text-on-primary: #FFFFFF;
+  --color-border: #D8D3C8;
+
+  /* Typography */
+  --font-heading: "Fraunces", Georgia, serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+
+  --font-weight-heading: 600;
+  --font-weight-body: 400;
+  --font-weight-body-medium: 500;
+
+  --font-size-heading-1: 28px;
+  --line-height-heading-1: 1.2;
+  --font-size-heading-2: 22px;
+  --line-height-heading-2: 1.25;
+  --font-size-body: 16px;
+  --line-height-body: 1.5;
+  --font-size-small: 14px;
+  --line-height-small: 1.4;
+
+  /* Spacing (8px base unit) */
+  --space-unit: 8px;
+  --space-1: 8px;
+  --space-2: 16px;
+  --space-3: 24px;
+  --space-4: 32px;
+  --space-5: 40px;
+  --max-width: 1040px;
+  --border-radius: 4px;
+
+  /* Breakpoints (referenced in media queries as literal values; CSS cannot
+     interpolate custom properties inside @media, so these document the same
+     numbers used directly in global.css and component styles). */
+  --breakpoint-mobile: 375px;
+  --breakpoint-tablet: 768px;
+  --breakpoint-desktop: 1024px;
+
+  /* Motion */
+  --transition-fast: 120ms ease;
+}
