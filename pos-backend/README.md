@@ -2,7 +2,7 @@
 
 ## Overview
 
-`pos-backend` is the FastAPI service for the Basic POS Application (stationery shop). It owns the Item master-data catalogue, the in-memory Cart, and Bill/BillItem persistence in MongoDB. This service is built incrementally across the project's tech plan; this README reflects the state after **T-04: Cart domain model**, which adds the in-process `Cart`/`CartLineItem` domain logic (not yet wired to any HTTP route — see T-05) on top of T-01's FastAPI entrypoint/MongoDB connectivity, T-02's idempotent master-data seeding, and T-03's `GET /catalogue` endpoint.
+`pos-backend` is the FastAPI service for the Basic POS Application (stationery shop). It owns the Item master-data catalogue, the in-memory Cart, and Bill/BillItem persistence in MongoDB. This service is built incrementally across the project's tech plan; this README reflects the state after **T-05: Cart REST endpoints**, which wires the T-04 Cart domain model to a REST surface (`POST /cart/items`, `PATCH /cart/items/{item_id}`, `DELETE /cart/items/{item_id}`, `GET /cart`) on top of T-01's FastAPI entrypoint/MongoDB connectivity, T-02's idempotent master-data seeding, and T-03's `GET /catalogue` endpoint.
 
 ## Prerequisites
 
@@ -22,9 +22,10 @@ pos-backend/
 │   │   └── cart.py            # Pure in-memory Cart/CartLineItem domain model (no I/O)
 │   ├── schemas/
 │   │   ├── item.py           # ItemResponse Pydantic model (public catalogue shape)
-│   │   └── cart.py            # Cart request/response Pydantic models (for the REST layer in T-05)
+│   │   └── cart.py            # Cart request/response Pydantic models
 │   ├── routers/
-│   │   └── catalogue.py       # GET /catalogue (read-only; no write routes registered)
+│   │   ├── catalogue.py       # GET /catalogue (read-only; no write routes registered)
+│   │   └── cart.py             # POST/PATCH/DELETE /cart/items, GET /cart (process-wide Cart singleton)
 │   └── seed/
 │       ├── items_seed_data.py # Static 20-item stationery catalogue fixture
 │       └── seeder.py          # Idempotent seed_items_if_empty() routine
@@ -32,7 +33,8 @@ pos-backend/
 │   ├── test_health.py        # Tests for the /health endpoint
 │   ├── test_seeding.py       # Tests for idempotent master-data seeding
 │   ├── test_catalogue_api.py # Tests for GET /catalogue and 405 on write verbs
-│   └── test_cart_domain.py   # Unit tests for the Cart domain model
+│   ├── test_cart_domain.py   # Unit tests for the Cart domain model
+│   └── test_cart_api.py      # Tests for the Cart REST endpoints
 ├── requirements.txt
 ├── pytest.ini
 ├── Dockerfile
@@ -112,4 +114,54 @@ Returns the full 20-item stationery catalogue. Read-only: no corresponding POST/
 {"error_code": "INTERNAL_ERROR", "message": "An unexpected error occurred. Please try again."}
 ```
 
-Cart REST endpoints (`POST /cart/items`, `PATCH /cart/items/{item_id}`, `DELETE /cart/items/{item_id}`, `GET /cart`) and `POST /payment` are added in subsequent tasks per the project's tech plan and will be documented here as they land.
+### `POST /cart/items`
+
+Adds a catalogue item to the active cart at its `default_quantity`. The cart is a single process-wide, in-memory instance (no auth/session concept in this release).
+
+**Request body**
+```json
+{"item_id": "ITEM-007"}
+```
+
+**Success response — `200 OK`**
+```json
+{"line_items": [{"item_id": "ITEM-007", "name": "Notebook - 200 pages", "price": 45.0, "quantity": 1, "line_total": 45.0}], "grand_total": 45.0}
+```
+
+**Failure response — `404 Not Found`**
+```json
+{"error_code": "ITEM_NOT_FOUND", "message": "The requested catalogue item does not exist."}
+```
+
+### `PATCH /cart/items/{item_id}`
+
+Sets a cart line item's quantity. Values below 1 are silently floored to 1 (not an error, per BR-003).
+
+**Request body**
+```json
+{"quantity": 4}
+```
+
+**Success response — `200 OK`**: updated `Cart`.
+
+**Failure response — `404 Not Found`**
+```json
+{"error_code": "CART_ITEM_NOT_FOUND", "message": "The requested item is not currently in the cart."}
+```
+
+### `DELETE /cart/items/{item_id}`
+
+Removes a line item from the cart entirely.
+
+**Success response — `200 OK`**: updated `Cart`.
+
+**Failure response — `404 Not Found`**
+```json
+{"error_code": "CART_ITEM_NOT_FOUND", "message": "The requested item is not currently in the cart."}
+```
+
+### `GET /cart`
+
+Returns the current cart contents and running grand total. An empty cart returns `{"line_items": [], "grand_total": 0.0}` — this is the normal empty state, not an error.
+
+`POST /payment` is added in a subsequent task per the project's tech plan and will be documented here once it lands.

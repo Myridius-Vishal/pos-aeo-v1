@@ -5,6 +5,7 @@ from fastapi import FastAPI, HTTPException, status
 
 from app.config import get_settings
 from app.db import DatabaseDep, close_client, get_client, ping_database
+from app.routers.cart import router as cart_router
 from app.routers.catalogue import router as catalogue_router
 from app.seed.seeder import seed_items_if_empty
 
@@ -23,6 +24,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 settings = get_settings()
 app = FastAPI(title=settings.app_name, version=settings.app_version, lifespan=lifespan)
 app.include_router(catalogue_router)
+app.include_router(cart_router)
 
 
 @app.get("/health", tags=["health"])
