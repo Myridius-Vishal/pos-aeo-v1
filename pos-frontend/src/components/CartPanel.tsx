@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
-import type { Bill } from "../api/types";
+import { useNavigate } from "react-router-dom";
+import { ApiRequestError } from "../api/client";
 import { useCart } from "../context/CartContext";
 import styles from "./CartPanel.module.css";
 
@@ -7,13 +8,12 @@ function formatCurrency(amount: number): string {
   return amount.toFixed(2);
 }
 
-interface CartPanelProps {
-  readonly onPaySuccess?: (bill: Bill) => void;
-}
-
-export function CartPanel({ onPaySuccess }: CartPanelProps): JSX.Element {
+export function CartPanel(): JSX.Element {
   const { cart, isLoading, error, updateQuantity, removeItem, pay } = useCart();
+  const navigate = useNavigate();
   const [confirmingRemoveItemId, setConfirmingRemoveItemId] = useState<string | undefined>(undefined);
+  const [isConfirmingPay, setIsConfirmingPay] = useState<boolean>(false);
+  const [payError, setPayError] = useState<string | undefined>(undefined);
 
   const handleDecrease = useCallback(
     (itemId: string, currentQuantity: number): void => {
@@ -37,15 +37,30 @@ export function CartPanel({ onPaySuccess }: CartPanelProps): JSX.Element {
     [removeItem],
   );
 
-  const handlePay = useCallback((): void => {
+  const handlePayClick = useCallback((): void => {
+    setPayError(undefined);
+    setIsConfirmingPay(true);
+  }, []);
+
+  const handleCancelPay = useCallback((): void => {
+    setIsConfirmingPay(false);
+  }, []);
+
+  const handleConfirmPay = useCallback((): void => {
+    setIsConfirmingPay(false);
+    setPayError(undefined);
     pay()
       .then((bill) => {
-        onPaySuccess?.(bill);
+        navigate(`/confirmation/${bill.bill_number}`, { state: { bill } });
       })
-      .catch(() => {
-        // Failure is already surfaced via the CartContext `error` state below.
+      .catch((err: unknown) => {
+        if (err instanceof ApiRequestError && err.errorCode === "EMPTY_CART") {
+          setPayError("Your cart is empty — add an item before paying.");
+        } else {
+          setPayError("Payment couldn't be completed. Please try again.");
+        }
       });
-  }, [pay, onPaySuccess]);
+  }, [pay, navigate]);
 
   return (
     <aside className={styles.panel} aria-label="Cart">
@@ -133,14 +148,27 @@ export function CartPanel({ onPaySuccess }: CartPanelProps): JSX.Element {
         <span className={styles.grandTotal}>{formatCurrency(cart.grand_total)}</span>
       </div>
 
-      <button
-        type="button"
-        className={styles.payButton}
-        disabled={cart.line_items.length === 0 || isLoading}
-        onClick={handlePay}
-      >
-        Pay
-      </button>
+      {payError !== undefined && (
+        <p className={styles.errorBanner} role="alert">
+          {payError}
+        </p>
+      )}
+
+      {isConfirmingPay ? (
+        <div className={styles.confirmRow} role="group" aria-label="Confirm payment">
+          <span>Confirm payment of {formatCurrency(cart.grand_total)} in cash?</span>
+          <button type="button" className={styles.confirmButton} onClick={handleConfirmPay}>
+            Confirm
+          </button>
+          <button type="button" className={styles.cancelButton} onClick={handleCancelPay}>
+            Cancel
+          </button>
+        </div>
+      ) : (
+        <button type="button" className={styles.payButton} disabled={isLoading} onClick={handlePayClick}>
+          Pay
+        </button>
+      )}
     </aside>
   );
 }
