@@ -2,7 +2,7 @@
 
 ## Overview
 
-`pos-backend` is the FastAPI service for the Basic POS Application (stationery shop). It owns the Item master-data catalogue, the in-memory Cart, and Bill/BillItem persistence in MongoDB. This service is built incrementally across the project's tech plan; this README reflects the state after **T-02: Idempotent master-data seeding**, which adds the 20-item stationery seed fixture and the startup seeding routine on top of T-01's FastAPI entrypoint, configuration, Motor client wrapper, and `/health` endpoint.
+`pos-backend` is the FastAPI service for the Basic POS Application (stationery shop). It owns the Item master-data catalogue, the in-memory Cart, and Bill/BillItem persistence in MongoDB. This service is built incrementally across the project's tech plan; this README reflects the state after **T-03: Catalogue endpoint and read-only enforcement**, which adds the public `GET /catalogue` endpoint on top of T-01's FastAPI entrypoint/MongoDB connectivity and T-02's idempotent master-data seeding.
 
 ## Prerequisites
 
@@ -15,15 +15,20 @@
 ```
 pos-backend/
 ├── app/
-│   ├── main.py             # FastAPI app entrypoint, lifespan (seeds on startup), /health route
-│   ├── config.py           # Pydantic Settings (env-driven configuration)
-│   ├── db.py                # Motor client wrapper and get_database dependency
+│   ├── main.py              # FastAPI app entrypoint, lifespan (seeds on startup), router registration
+│   ├── config.py            # Pydantic Settings (env-driven configuration)
+│   ├── db.py                 # Motor client wrapper and get_database dependency
+│   ├── schemas/
+│   │   └── item.py           # ItemResponse Pydantic model (public catalogue shape)
+│   ├── routers/
+│   │   └── catalogue.py       # GET /catalogue (read-only; no write routes registered)
 │   └── seed/
 │       ├── items_seed_data.py # Static 20-item stationery catalogue fixture
 │       └── seeder.py          # Idempotent seed_items_if_empty() routine
 ├── tests/
-│   ├── test_health.py      # Tests for the /health endpoint
-│   └── test_seeding.py      # Tests for idempotent master-data seeding
+│   ├── test_health.py        # Tests for the /health endpoint
+│   ├── test_seeding.py       # Tests for idempotent master-data seeding
+│   └── test_catalogue_api.py # Tests for GET /catalogue and 405 on write verbs
 ├── requirements.txt
 ├── pytest.ini
 ├── Dockerfile
@@ -87,4 +92,20 @@ Checks service and database connectivity.
 {"detail": "Database unavailable: <error detail>"}
 ```
 
-Further endpoints (`/catalogue`, `/cart/*`, `/payment`) are added in subsequent tasks per the project's tech plan and will be documented here as they land.
+### `GET /catalogue`
+
+Returns the full 20-item stationery catalogue. Read-only: no corresponding POST/PUT/PATCH/DELETE route exists under `/catalogue`, so any such request returns `405 Method Not Allowed` with no Item document changed.
+
+**Success response — `200 OK`**
+```json
+[
+  {"item_id": "ITEM-007", "name": "Notebook - 200 pages", "price": 45.0, "default_quantity": 1}
+]
+```
+
+**Failure response — `500 Internal Server Error`** (unexpected database error; no internal detail is leaked)
+```json
+{"error_code": "INTERNAL_ERROR", "message": "An unexpected error occurred. Please try again."}
+```
+
+Further endpoints (`/cart/*`, `/payment`) are added in subsequent tasks per the project's tech plan and will be documented here as they land.
