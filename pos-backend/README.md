@@ -2,7 +2,7 @@
 
 ## Overview
 
-`pos-backend` is the FastAPI service for the Basic POS Application (stationery shop). It owns the Item master-data catalogue, the in-memory Cart, and Bill/BillItem persistence in MongoDB. This service is built incrementally across the project's tech plan; this README reflects the state after **T-06: Bill counter and billing domain service**, which adds the atomic sequential Bill Number counter and the billing domain service that snapshots a Cart into a persisted Bill (not yet wired to an HTTP route — see T-07) on top of T-01–T-05's FastAPI entrypoint, MongoDB connectivity, master-data seeding/catalogue, and Cart domain/REST layer.
+`pos-backend` is the FastAPI service for the Basic POS Application (stationery shop). It owns the Item master-data catalogue, the in-memory Cart, and Bill/BillItem persistence in MongoDB. This README reflects the state after **T-07: Payment endpoint with empty-cart guard**, which completes the backend's full REST surface: catalogue browsing, cart management, and cash payment/bill generation.
 
 ## Prerequisites
 
@@ -15,7 +15,7 @@
 ```
 pos-backend/
 ├── app/
-│   ├── main.py              # FastAPI app entrypoint, lifespan (seeds on startup), router registration
+│   ├── main.py              # FastAPI app entrypoint, lifespan (seeds + ensures bill indexes), router registration
 │   ├── config.py            # Pydantic Settings (env-driven configuration)
 │   ├── db.py                 # Motor client wrapper and get_database dependency
 │   ├── domain/
@@ -27,7 +27,8 @@ pos-backend/
 │   │   └── bill.py             # Bill/BillItem response Pydantic models
 │   ├── routers/
 │   │   ├── catalogue.py       # GET /catalogue (read-only; no write routes registered)
-│   │   └── cart.py             # POST/PATCH/DELETE /cart/items, GET /cart (process-wide Cart singleton)
+│   │   ├── cart.py             # POST/PATCH/DELETE /cart/items, GET /cart (process-wide Cart singleton)
+│   │   └── payment.py          # POST /payment (empty-cart guard, Bill persistence, cart clearing)
 │   └── seed/
 │       ├── items_seed_data.py # Static 20-item stationery catalogue fixture
 │       └── seeder.py          # Idempotent seed_items_if_empty() routine
@@ -37,7 +38,8 @@ pos-backend/
 │   ├── test_catalogue_api.py # Tests for GET /catalogue and 405 on write verbs
 │   ├── test_cart_domain.py   # Unit tests for the Cart domain model
 │   ├── test_cart_api.py      # Tests for the Cart REST endpoints
-│   └── test_billing_domain.py # Unit tests for Bill Number sequencing and Bill snapshotting
+│   ├── test_billing_domain.py # Unit tests for Bill Number sequencing and Bill snapshotting
+│   └── test_payment_api.py   # Tests for POST /payment (empty-cart guard, success, duplicate-pay guard)
 ├── requirements.txt
 ├── pytest.ini
 ├── Dockerfile
@@ -65,7 +67,7 @@ pip install -r requirements.txt
 uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
 
-On startup, the app checks the `items` collection in MongoDB: if empty, it inserts the fixed 20-item stationery catalogue (seed data in `app/seed/items_seed_data.py`); if items already exist, seeding is skipped so restarts never duplicate the catalogue.
+On startup, the app checks the `items` collection in MongoDB: if empty, it inserts the fixed 20-item stationery catalogue (seed data in `app/seed/items_seed_data.py`); if items already exist, seeding is skipped so restarts never duplicate the catalogue. It also ensures the unique index on `bills.bill_number` exists.
 
 The API will be available at `http://localhost:8000`, with interactive docs at `http://localhost:8000/docs`.
 
@@ -167,4 +169,25 @@ Removes a line item from the cart entirely.
 
 Returns the current cart contents and running grand total. An empty cart returns `{"line_items": [], "grand_total": 0.0}` — this is the normal empty state, not an error.
 
-`POST /payment` (wiring the billing domain service from this task to an HTTP route, with the empty-cart guard) is added in a subsequent task per the project's tech plan and will be documented here once it lands.
+### `POST /payment`
+
+Pays the active cart in cash, converting it into a persisted, immutable Bill. Rejects an empty cart before any database write (BR-004); clears the cart only after the Bill is successfully persisted, so a persistence failure never silently discards an in-progress cart.
+
+**Request body**: none required (cash-only, no tendered amount).
+
+**Success response — `201 Created`**
+```json
+{"bill_number": 1042, "date_time": "2026-11-16T14:32:07Z", "items": [{"item_id": "ITEM-007", "name": "Notebook - 200 pages", "price": 45.0, "quantity": 3, "line_total": 135.0}], "grand_total": 135.0, "payment_status": "Paid"}
+```
+
+**Failure response — `400 Bad Request`** (empty cart)
+```json
+{"error_code": "EMPTY_CART", "message": "Cannot process payment: the cart has no items."}
+```
+
+**Failure response — `500 Internal Server Error`** (rare bill-number write conflict)
+```json
+{"error_code": "BILL_NUMBER_CONFLICT", "message": "A unique bill number could not be assigned due to a concurrent write conflict."}
+```
+
+This completes the backend's full API surface per the project's tech plan. Remaining tasks build the `pos-frontend` React application and add cross-cutting integration tests.
