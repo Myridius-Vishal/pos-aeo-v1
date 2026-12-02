@@ -1,4 +1,7 @@
-from fastapi import APIRouter, HTTPException, status
+import re
+
+from fastapi import APIRouter, HTTPException, Query, status
+from typing import Annotated
 
 from app.db import DatabaseDep
 from app.schemas.item import ItemResponse
@@ -16,14 +19,37 @@ _CATALOGUE_PROJECTION = {
     "default_quantity": 1,
 }
 
+QParam = Annotated[
+    str | None,
+    Query(
+        description=(
+            "Optional case-insensitive substring match against Item.name, matching "
+            "anywhere in the name. When `q` is omitted, an empty string, or contains "
+            "only whitespace, it is treated as no filter and all items are returned "
+            "unchanged."
+        ),
+    ),
+]
+
 
 @router.get("/catalogue", response_model=list[ItemResponse])
-async def list_catalogue(db: DatabaseDep) -> list[ItemResponse]:
-    """Return the full stationery catalogue. Read-only: no write routes exist
+async def list_catalogue(db: DatabaseDep, q: QParam = None) -> list[ItemResponse]:
+    """Return the stationery catalogue. Read-only: no write routes exist
     under /catalogue, so FastAPI returns 405 for any other HTTP method here.
+
+    When `q` is supplied and non-blank (after trimming), the result is
+    filtered to items whose name contains `q` as a case-insensitive
+    substring anywhere in the name. An absent, empty, or whitespace-only
+    `q` returns the full, unfiltered catalogue -- identical to not passing
+    `q` at all.
     """
+    query: dict = {}
+    trimmed = q.strip() if isinstance(q, str) else None
+    if trimmed:
+        query["name"] = {"$regex": re.escape(trimmed), "$options": "i"}
+
     try:
-        cursor = db[ITEMS_COLLECTION].find({}, _CATALOGUE_PROJECTION)
+        cursor = db[ITEMS_COLLECTION].find(query, _CATALOGUE_PROJECTION)
         documents = await cursor.to_list(length=None)
     except Exception as exc:  # noqa: BLE001 - never leak internal detail
         raise HTTPException(

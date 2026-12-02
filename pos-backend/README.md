@@ -2,7 +2,7 @@
 
 ## Overview
 
-`pos-backend` is the FastAPI service for the Basic POS Application (stationery shop). It owns the Item master-data catalogue, the in-memory Cart, and Bill/BillItem persistence in MongoDB. This README reflects the state after **T-12: Integration tests for seeding, read-only, and duplicate-payment guards**, which adds a dedicated integration test suite running the real FastAPI app lifespan against an isolated MongoDB database per test, verifying the highest-risk behaviors end to end.
+`pos-backend` is the FastAPI service for the Basic POS Application (stationery shop). It owns the Item master-data catalogue, the in-memory Cart, and Bill/BillItem persistence in MongoDB. This README reflects the state after **CR-002: Add search to the product catalogue** (T-03), which adds an optional `q` query parameter to `GET /catalogue` for case-insensitive substring name search; an absent, empty, or whitespace-only `q` leaves the endpoint's existing behavior unchanged.
 
 ## Prerequisites
 
@@ -26,7 +26,7 @@ pos-backend/
 │   │   ├── cart.py            # Cart request/response Pydantic models
 │   │   └── bill.py             # Bill/BillItem response Pydantic models
 │   ├── routers/
-│   │   ├── catalogue.py       # GET /catalogue (read-only; no write routes registered)
+│   │   ├── catalogue.py       # GET /catalogue (read-only; optional `q` case-insensitive name search; no write routes registered)
 │   │   ├── cart.py             # POST/PATCH/DELETE /cart/items, GET /cart (process-wide Cart singleton)
 │   │   └── payment.py          # POST /payment (empty-cart guard, Bill persistence, cart clearing)
 │   └── seed/
@@ -35,11 +35,13 @@ pos-backend/
 ├── tests/
 │   ├── test_health.py        # Tests for the /health endpoint
 │   ├── test_seeding.py       # Unit tests for idempotent master-data seeding (fake DB)
-│   ├── test_catalogue_api.py # Tests for GET /catalogue and 405 on write verbs (fake DB)
+│   ├── test_catalogue_api.py # Tests for GET /catalogue, `q` search filtering, blank-q equivalence, and 405 on write verbs (fake DB)
 │   ├── test_cart_domain.py   # Unit tests for the Cart domain model
 │   ├── test_cart_api.py      # Tests for the Cart REST endpoints (fake DB)
 │   ├── test_billing_domain.py # Unit tests for Bill Number sequencing and Bill snapshotting (fake DB)
 │   ├── test_payment_api.py   # Tests for POST /payment (fake DB)
+│   ├── functional/
+│   │   └── test_catalogue_search.py # Dedicated functional coverage for catalogue search and its scope boundaries
 │   └── integration/
 │       ├── conftest.py                    # Boots the real app lifespan against an isolated per-test MongoDB database
 │       ├── test_seeding_idempotency.py    # Real-DB: seeding across two repeated startups stays at 20 Items
@@ -113,7 +115,13 @@ Checks service and database connectivity.
 
 ### `GET /catalogue`
 
-Returns the full 20-item stationery catalogue. Read-only: no corresponding POST/PUT/PATCH/DELETE route exists under `/catalogue`, so any such request returns `405 Method Not Allowed` with no Item document changed.
+Returns the stationery catalogue. Read-only: no corresponding POST/PUT/PATCH/DELETE route exists under `/catalogue`, so any such request returns `405 Method Not Allowed` with no Item document changed.
+
+**Query parameters**
+
+| Name | Required | Description |
+| --- | --- | --- |
+| `q` | No | Case-insensitive substring match against `Item.name`, matching anywhere in the name. An absent, empty, or whitespace-only `q` is treated as no filter and returns the full catalogue, identical to omitting `q` entirely. A non-blank `q` that matches no item returns an empty array (not an error). Matching is on the `name` field only — other fields such as price or item_id are not searched. |
 
 **Success response — `200 OK`**
 ```json
@@ -198,4 +206,4 @@ Pays the active cart in cash, converting it into a persisted, immutable Bill. Re
 {"error_code": "BILL_NUMBER_CONFLICT", "message": "A unique bill number could not be assigned due to a concurrent write conflict."}
 ```
 
-This completes the backend's full API surface and its integration test coverage per the project's tech plan. Remaining tasks build the `pos-frontend` React application's styling and screens.
+This completes the backend's full API surface, including CR-002's catalogue search, and its test coverage per the project's tech plan.
