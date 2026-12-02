@@ -60,8 +60,16 @@ async function request<T>(path: string, init: RequestInit, schema: z.ZodType<T>)
   return parsed.data;
 }
 
-export async function fetchCatalogue(): Promise<readonly Item[]> {
-  return request("/catalogue", { method: "GET" }, z.array(ItemSchema));
+/**
+ * Fetch the catalogue. When `search` is a non-blank string (after trimming),
+ * it is forwarded as the `q` query parameter for a case-insensitive substring
+ * match against item name; an absent, empty, or whitespace-only `search` is
+ * never sent, so the backend's unfiltered behavior is preserved exactly.
+ */
+export async function fetchCatalogue(search?: string): Promise<readonly Item[]> {
+  const trimmed = search?.trim();
+  const path = trimmed ? `/catalogue?q=${encodeURIComponent(trimmed)}` : "/catalogue";
+  return request(path, { method: "GET" }, z.array(ItemSchema));
 }
 
 export async function fetchCart(): Promise<CartState> {

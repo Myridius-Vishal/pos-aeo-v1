@@ -2,7 +2,7 @@
 
 ## Overview
 
-`pos-frontend` is the React 18 + TypeScript + Vite single-page application for the Basic POS Application (stationery shop). It is the sole caller of the `pos-backend` REST API and renders the Checkout and Payment Confirmation screens for the cashier. This README reflects the final state after **T-11: Pay flow and Payment Confirmation screen**, which completes the cashier journey: Checkout (catalogue browsing + cart management, T-10) → cash payment with an inline confirm step and empty-cart/failure banners → Payment Confirmation screen showing the persisted Bill with a Paid badge.
+`pos-frontend` is the React 18 + TypeScript + Vite single-page application for the Basic POS Application (stationery shop). It is the sole caller of the `pos-backend` REST API and renders the Checkout and Payment Confirmation screens for the cashier. This README reflects the state after **CR-002: Add search to the product catalogue** (T-08), which extends the API client's `fetchCatalogue` to forward an optional, trimmed search term as the `q` query parameter.
 
 ## Prerequisites
 
@@ -29,7 +29,8 @@ pos-frontend/
 │   │   └── global.css            # Baseline reset + typography, focus-visible, reduced-motion support
 │   ├── api/
 │   │   ├── types.ts              # Zod schemas + inferred types (Item, CartState, Bill, ...)
-│   │   └── client.ts             # fetch-based API client with runtime response validation
+│   │   ├── client.ts             # fetch-based API client with runtime response validation
+│   │   └── client.test.ts        # Tests for fetchCatalogue's optional `q` search parameter handling
 │   ├── context/
 │   │   └── CartContext.tsx       # CartProvider/useCart: cart state, add/update/remove/pay/refresh
 │   ├── components/
@@ -40,7 +41,7 @@ pos-frontend/
 │   └── screens/
 │       ├── CheckoutScreen.tsx     # Composes CatalogueGrid + CartPanel into the two-column Checkout layout
 │       └── ConfirmationScreen.tsx # Renders BillSummaryCard from route state; empty state if state is missing
-└── (*.test.tsx — Vitest + Testing Library tests for App, CartContext, CartPanel, ConfirmationScreen)
+└── (*.test.tsx / *.test.ts — Vitest + Testing Library tests for App, CartContext, CartPanel, ConfirmationScreen, the API client)
 ```
 
 ## Environment Variables
@@ -59,7 +60,7 @@ npm run dev
 
 The app will be available at `http://localhost:3000` (configured in `vite.config.ts`). Ensure `pos-backend` is running and reachable at `VITE_API_BASE_URL` (set it in a `.env` file if different from the default); `pos-backend` enables permissive CORS so the two services can run on different origins/ports.
 
-**Full cashier flow:** browse the catalogue → Add to Cart (sets default quantity) → adjust quantity (floored at 1 server-side, with a visible hint) or Remove (inline confirm) → click Pay → confirm the cash amount → on success, navigate to the Payment Confirmation screen showing the Bill number, itemized lines, grand total, and a Paid badge. Clicking Pay on an empty cart (or a failed payment) shows an inline banner instead of navigating.
+**Full cashier flow:** browse the catalogue (optionally narrowing it with the search box) → Add to Cart (sets default quantity) → adjust quantity (floored at 1 server-side, with a visible hint) or Remove (inline confirm) → click Pay → confirm the cash amount → on success, navigate to the Payment Confirmation screen showing the Bill number, itemized lines, grand total, and a Paid badge. Clicking Pay on an empty cart (or a failed payment) shows an inline banner instead of navigating.
 
 ## Running with Docker
 
@@ -84,7 +85,7 @@ Type-check the project with `npx tsc -b` (also run as part of `npm run build`).
 
 This component is a consumer, not an author, of the API. See `pos-backend`'s README and the project's `api_document` artifact for the full contract. The API client in `src/api/client.ts` wraps:
 
-- `fetchCatalogue()` — `GET /catalogue` (consumed by `CatalogueGrid`)
+- `fetchCatalogue(search?)` — `GET /catalogue`, or `GET /catalogue?q=<search>` when `search` is supplied and non-blank after trimming (consumed by `CatalogueGrid`)
 - `fetchCart()` — `GET /cart` (consumed by `CartContext` on mount)
 - `addCartItem(itemId)` — `POST /cart/items` (consumed by `CatalogueGrid`'s Add to Cart button)
 - `updateCartItemQuantity(itemId, quantity)` — `PATCH /cart/items/{item_id}` (consumed by `CartPanel`'s quantity steppers)
@@ -93,4 +94,4 @@ This component is a consumer, not an author, of the API. See `pos-backend`'s REA
 
 All responses are validated at runtime against Zod schemas in `src/api/types.ts`; a non-2xx response is surfaced as an `ApiRequestError` carrying the backend's `error_code` and `message`. `CartPanel` maps `error_code: "EMPTY_CART"` to the UI copy "Your cart is empty — add an item before paying." and any other payment failure to "Payment couldn't be completed. Please try again."
 
-This completes the `pos-frontend` application per the project's tech plan.
+This completes the `pos-frontend` application per the project's tech plan, including CR-002's catalogue search support in the API client.
