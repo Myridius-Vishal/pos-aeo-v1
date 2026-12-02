@@ -6,6 +6,37 @@
   gap: var(--space-2);
 }
 
+.searchRow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.searchLabel {
+  font-size: var(--font-size-small);
+  color: var(--color-neutral);
+  font-weight: var(--font-weight-body-medium);
+}
+
+.searchInput {
+  width: 100%;
+  max-width: 360px;
+  padding: var(--space-1) var(--space-2);
+  font-family: var(--font-body);
+  font-size: var(--font-size-body);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--border-radius);
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.searchInput:focus-visible {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(31, 58, 95, 0.2);
+}
+
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
@@ -63,6 +94,11 @@
   cursor: not-allowed;
 }
 
+.addButton:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
 .skeletonCard {
   height: 112px;
   border-radius: var(--border-radius);
@@ -102,4 +138,9 @@
   border: 1px solid var(--color-primary);
   border-radius: var(--border-radius);
   cursor: pointer;
+}
+
+.retryButton:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
 }

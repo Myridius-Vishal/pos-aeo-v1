@@ -2,7 +2,7 @@
 
 ## Overview
 
-`pos-frontend` is the React 18 + TypeScript + Vite single-page application for the Basic POS Application (stationery shop). It is the sole caller of the `pos-backend` REST API and renders the Checkout and Payment Confirmation screens for the cashier. This README reflects the state after **CR-002: Add search to the product catalogue** (T-08), which extends the API client's `fetchCatalogue` to forward an optional, trimmed search term as the `q` query parameter.
+`pos-frontend` is the React 18 + TypeScript + Vite single-page application for the Basic POS Application (stationery shop). It is the sole caller of the `pos-backend` REST API and renders the Checkout and Payment Confirmation screens for the cashier. This README reflects the state after **CR-002: Add search to the product catalogue** (T-10), which adds a debounced search box above the catalogue grid: it narrows the displayed items as the cashier types, restores the full catalogue when cleared or left blank/whitespace, and shows "No items found" for a non-blank search with no matches.
 
 ## Prerequisites
 
@@ -34,7 +34,9 @@ pos-frontend/
 │   ├── context/
 │   │   └── CartContext.tsx       # CartProvider/useCart: cart state, add/update/remove/pay/refresh
 │   ├── components/
-│   │   ├── CatalogueGrid.tsx     # Fetches /catalogue; renders Item cards with Add to Cart; loading/error/empty states
+│   │   ├── CatalogueGrid.tsx     # Fetches /catalogue (debounced `q` search box included); renders Item cards with
+│   │   │                          #   Add to Cart; loading/error/empty ("No items available"/"No items found") states
+│   │   ├── CatalogueGrid.test.tsx # Tests for search narrowing, clear/blank restoring the full list, and no-match state
 │   │   ├── CartPanel.tsx          # Cart line items, quantity steppers, Remove confirm, Pay confirm step,
 │   │   │                          #   empty-cart/payment-failure banners, navigates to confirmation on success
 │   │   └── BillSummaryCard.tsx    # Pure presentational Bill display with a Paid status badge (color + text)
@@ -94,4 +96,4 @@ This component is a consumer, not an author, of the API. See `pos-backend`'s REA
 
 All responses are validated at runtime against Zod schemas in `src/api/types.ts`; a non-2xx response is surfaced as an `ApiRequestError` carrying the backend's `error_code` and `message`. `CartPanel` maps `error_code: "EMPTY_CART"` to the UI copy "Your cart is empty — add an item before paying." and any other payment failure to "Payment couldn't be completed. Please try again."
 
-This completes the `pos-frontend` application per the project's tech plan, including CR-002's catalogue search support in the API client.
+This completes the `pos-frontend` application per the project's tech plan, including CR-002's catalogue search support in the API client and the Checkout screen.

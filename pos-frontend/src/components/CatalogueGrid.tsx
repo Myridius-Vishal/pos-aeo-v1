@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiRequestError, fetchCatalogue } from "../api/client";
 import type { Item } from "../api/types";
 import { useCart } from "../context/CartContext";
 import styles from "./CatalogueGrid.module.css";
+
+const SEARCH_DEBOUNCE_MS = 250;
 
 function formatCurrency(amount: number): string {
   return amount.toFixed(2);
@@ -13,12 +15,14 @@ export function CatalogueGrid(): JSX.Element {
   const [items, setItems] = useState<readonly Item[] | undefined>(undefined);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | undefined>(undefined);
+  const [searchText, setSearchText] = useState<string>("");
+  const debounceTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  const loadCatalogue = useCallback(async (): Promise<void> => {
+  const loadCatalogue = useCallback(async (search: string): Promise<void> => {
     setIsLoading(true);
     setError(undefined);
     try {
-      const next = await fetchCatalogue();
+      const next = await fetchCatalogue(search);
       setItems(next);
     } catch (err: unknown) {
       setItems(undefined);
@@ -32,14 +36,58 @@ export function CatalogueGrid(): JSX.Element {
     }
   }, []);
 
+  // Initial load: the full, unfiltered catalogue.
   useEffect(() => {
-    void loadCatalogue();
+    void loadCatalogue("");
   }, [loadCatalogue]);
+
+  const handleSearchChange = useCallback(
+    (event: React.ChangeEvent<HTMLInputElement>): void => {
+      const nextValue = event.target.value;
+      setSearchText(nextValue);
+
+      if (debounceTimer.current !== undefined) {
+        clearTimeout(debounceTimer.current);
+      }
+      debounceTimer.current = setTimeout(() => {
+        void loadCatalogue(nextValue);
+      }, SEARCH_DEBOUNCE_MS);
+    },
+    [loadCatalogue],
+  );
+
+  useEffect(() => {
+    return () => {
+      if (debounceTimer.current !== undefined) {
+        clearTimeout(debounceTimer.current);
+      }
+    };
+  }, []);
+
+  const isSearchActive = searchText.trim().length > 0;
+
+  const searchBox = (
+    <div className={styles.searchRow}>
+      <label htmlFor="catalogue-search" className={styles.searchLabel}>
+        Search catalogue by item name
+      </label>
+      <input
+        id="catalogue-search"
+        type="search"
+        className={styles.searchInput}
+        placeholder="e.g. notebook"
+        value={searchText}
+        onChange={handleSearchChange}
+        autoComplete="off"
+      />
+    </div>
+  );
 
   if (isLoading) {
     return (
       <section className={styles.wrapper} aria-busy="true">
         <h2>Catalogue</h2>
+        {searchBox}
         <p className={styles.statusText}>Loading catalogue…</p>
         <ul className={styles.grid}>
           {Array.from({ length: 6 }, (_, index) => (
@@ -55,10 +103,11 @@ export function CatalogueGrid(): JSX.Element {
     return (
       <section className={styles.wrapper}>
         <h2>Catalogue</h2>
+        {searchBox}
         <p className={styles.errorText} role="alert">
           {error}
         </p>
-        <button type="button" className={styles.retryButton} onClick={() => void loadCatalogue()}>
+        <button type="button" className={styles.retryButton} onClick={() => void loadCatalogue(searchText)}>
           Retry
         </button>
       </section>
@@ -69,7 +118,12 @@ export function CatalogueGrid(): JSX.Element {
     return (
       <section className={styles.wrapper}>
         <h2>Catalogue</h2>
-        <p className={styles.statusText}>No items available right now. Please refresh in a moment.</p>
+        {searchBox}
+        <p className={styles.statusText} role="status">
+          {isSearchActive
+            ? "No items found"
+            : "No items available right now. Please refresh in a moment."}
+        </p>
       </section>
     );
   }
@@ -77,6 +131,7 @@ export function CatalogueGrid(): JSX.Element {
   return (
     <section className={styles.wrapper}>
       <h2>Catalogue</h2>
+      {searchBox}
       <ul className={styles.grid}>
         {items.map((item) => (
           <li key={item.item_id} className={styles.card}>
